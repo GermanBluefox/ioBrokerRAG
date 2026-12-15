@@ -18,7 +18,9 @@ Put private terms into `privacy.local.txt` (never committed). They block chunks 
 
 About 1,700 GitHub API calls, 80 seconds with a token (the anonymous limit of 60 calls per hour is not enough). Run it before a build when the adapter list should follow the Latest repository, and commit the result. `tools/check_sources.py` verifies both files against GitHub and the license policy (see `CONTRIBUTING.md`). Repositories whose license the policy denies are listed under `skipped` with a link; nothing of them is indexed.
 
-State on 2026-11-05: 839 adapters in Latest, 819 listed (795 `allow`, 24 `review`, not indexed by default), 20 skipped (15 denied licenses, 5 already in `sources.json`).
+State on 2026-12-15: 918 adapters in Latest, 897 listed (871 `allow`, 26 `review`, not indexed by default), 21 skipped (16 denied licenses, 5 already in `sources.json`).
+
+`tools/check_sources.py` compares the lists with GitHub every Monday in CI. A `repository not found` means the author deleted or moved the repository; run `sync_adapters.py` again and commit the result.
 
 ## Incremental rebuild
 

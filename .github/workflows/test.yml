@@ -4,6 +4,7 @@ on:
   pull_request:
   schedule:
     - cron: '0 5 * * 1'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -18,7 +19,10 @@ jobs:
           python-version: '3.13'
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
+      # One GitHub API call per source, about 850 in total. GITHUB_TOKEN allows 1,000 per hour and repository,
+      # so a burst of Dependabot pushes and pull requests ran into 403. Weekly and on request is enough.
       - run: python tools/check_sources.py
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: gitleaks/gitleaks-action@v3

@@ -32,6 +32,9 @@ def github(url: str) -> dict | None:
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
+        if e.code in (403, 429) and e.headers.get("X-RateLimit-Remaining") == "0":
+            sys.exit(f"GitHub API rate limit reached ({e.headers.get('X-RateLimit-Limit')} per hour, "
+                     f"resets at {e.headers.get('X-RateLimit-Reset')} epoch). Set GITHUB_TOKEN or wait.")
         raise
 
 

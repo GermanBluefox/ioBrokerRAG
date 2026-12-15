@@ -1,6 +1,6 @@
 # Contributing
 
-- **New source:** add it to `sources.json`. Only public repositories whose license is in the `allow` list of the policy below. `tools/check_sources.py` must pass.
+- **New source:** add it to `sources.json`. Only public repositories whose license is in the `allow` list of the policy below. `GITHUB_TOKEN=$(gh auth token) tools/check_sources.py` must pass locally; CI runs it only weekly and on manual dispatch, because 850 API calls per run exhaust the Actions token on busy days.
 - **Adapter sources:** do not edit `sources.adapters.json` by hand. Run `GITHUB_TOKEN=$(gh auth token) tools/sync_adapters.py` and commit the result; the pull request shows what changed.
 - **Test questions:** add them to `eval/questions.jsonl`. Write them yourself. Do not copy forum posts or private data.
 - **Code:** run `pytest`, keep changes small, explain the reason in the pull request.

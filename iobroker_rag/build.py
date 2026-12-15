@@ -44,8 +44,8 @@ def indexed_commits(index: Path) -> dict[str, str]:
 
 
 def plan_sync(config: dict, repos_dir: Path, previous: dict[str, str], only, full: bool) -> dict:
-    """Which repositories need a fetch. Unchanged = checkout present and remote tip equals the indexed commit."""
-    plan = {"sync": set(), "unchanged": [], "changed": [], "new": [], "unreachable": [], "removed": []}
+    """Which repositories need a fetch. Unchanged = checkout present and complete, remote tip equals the indexed commit."""
+    plan = {"sync": set(), "unchanged": [], "changed": [], "new": [], "incomplete": [], "unreachable": [], "removed": []}
     wanted = {e["repo"] for e in config["repos"] if not only or e["repo"] in only}
     if not only:
         plan["removed"] = sorted(set(previous) - wanted)
@@ -63,7 +63,11 @@ def plan_sync(config: dict, repos_dir: Path, previous: dict[str, str], only, ful
         if head is None:
             plan["unreachable"].append(repo)    # keep the old checkout rather than lose the repository
         elif head == previous[repo]:
-            plan["unchanged"].append(repo)
+            if sources.sparse_complete(entry, sources.checkout_dir(entry, repos_dir)):
+                plan["unchanged"].append(repo)
+            else:                               # same tip, but an included directory is missing on disk (#14)
+                plan["sync"].add(repo)
+                plan["incomplete"].append(repo)
         else:
             plan["sync"].add(repo)
             plan["changed"].append(repo)
@@ -233,7 +237,7 @@ def main() -> None:
             plan = plan_sync(config, ROOT / "data" / "repos", previous_commits, args.only, args.full)
             to_sync = plan.pop("sync")
             print("repositories: " + ", ".join(f"{k} {len(v)}" for k, v in plan.items()), flush=True)
-            for key in ("changed", "new", "removed", "unreachable"):
+            for key in ("changed", "new", "incomplete", "removed", "unreachable"):
                 if plan[key]:
                     print(f"  {key}: {' '.join(plan[key])}", flush=True)
         shutil.rmtree(staging, ignore_errors=True)

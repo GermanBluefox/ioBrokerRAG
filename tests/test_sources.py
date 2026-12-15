@@ -178,6 +178,67 @@ def test_plan_sync_distinguishes_unchanged_changed_new_removed(tmp_path, monkeyp
     assert build.plan_sync(config, repos_dir, previous, None, full=False)["unreachable"] == ["o/ioBroker.a"]
 
 
+def make_sparse_clone(tmp_path: Path) -> tuple[Path, Path]:
+    """An origin with docs/ and src/lib/, cloned sparse without any sparse-checkout set: the state of #14."""
+    origin = make_repo(tmp_path, "origin")
+    for rel in ("docs/a.md", "src/lib/b.ts", "README.md"):
+        (origin / rel).parent.mkdir(parents=True, exist_ok=True)
+        (origin / rel).write_text("# x\n\ntext\n", encoding="utf-8")
+    git(origin, "add", ".")
+    git(origin, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "files")
+    clone = tmp_path / "repos" / "ioBroker.x"
+    clone.parent.mkdir()
+    subprocess.run(["git", "clone", "-q", "--sparse", str(origin), str(clone)], check=True)
+    return origin, clone
+
+
+def test_sparse_complete_detects_missing_directories(tmp_path):
+    _, clone = make_sparse_clone(tmp_path)
+    entry = {"repo": "o/ioBroker.x", "include": ["README.md", "docs/", "src/lib/b.ts"]}
+    assert not (clone / "docs").exists()
+    assert not sources.sparse_complete(entry, clone)
+    assert sources.sparse_complete({"repo": "o/ioBroker.x", "include": ["README.md"]}, clone)
+    git(clone, "sparse-checkout", "set", "docs")
+    assert not sources.sparse_complete(entry, clone)           # src/lib still missing
+    git(clone, "sparse-checkout", "set", "docs", "src")
+    assert sources.sparse_complete(entry, clone)                # src covers src/lib
+    git(clone, "sparse-checkout", "disable")
+    assert sources.sparse_complete(entry, clone)                # not sparse: everything is there
+
+
+def test_sync_repo_repairs_existing_sparse_checkout(tmp_path):
+    origin, clone = make_sparse_clone(tmp_path)
+    entry = {"repo": "o/ioBroker.x", "branch": git(origin, "rev-parse", "--abbrev-ref", "HEAD"),
+             "include": ["README.md", "docs/", "src/lib/b.ts"]}
+    root = sources.sync_repo(entry, clone.parent)       # existing checkout: fetches from the local origin, no network
+    assert (root / "docs" / "a.md").exists() and (root / "src" / "lib" / "b.ts").exists()
+    assert sources.sparse_complete(entry, root)
+
+
+def test_iter_files_fails_for_hand_made_source_with_missing_include(tmp_path):
+    _, clone = make_sparse_clone(tmp_path)
+    config = {"exclude_files": [], "exclude_dirs": [], "max_file_bytes": 10**6, "languages": ["en"]}
+    hand_made = {"repo": "o/ioBroker.x", "include": ["docs/"], "license": "MIT"}
+    try:
+        list(sources.iter_files(hand_made, clone, config))
+        raise AssertionError("expected FileNotFoundError")
+    except FileNotFoundError as e:
+        assert "docs/" in str(e)
+    generated = {**hand_made, "generated": True}
+    assert list(sources.iter_files(generated, clone, config)) == []
+
+
+def test_plan_sync_resyncs_incomplete_checkout(tmp_path, monkeypatch):
+    _, clone = make_sparse_clone(tmp_path)
+    config = {"repos": [{"repo": "o/ioBroker.x", "branch": "main", "include": ["README.md", "docs/"]}]}
+    monkeypatch.setattr(sources, "remote_head", lambda entry: "same")
+    plan = build.plan_sync(config, clone.parent, {"o/ioBroker.x": "same"}, None, full=False)
+    assert plan["incomplete"] == ["o/ioBroker.x"] and plan["sync"] == {"o/ioBroker.x"} and plan["unchanged"] == []
+    git(clone, "sparse-checkout", "set", "docs")
+    plan = build.plan_sync(config, clone.parent, {"o/ioBroker.x": "same"}, None, full=False)
+    assert plan["unchanged"] == ["o/ioBroker.x"] and plan["incomplete"] == []
+
+
 class CountingEmbedder:
     dim = 4
     calls = 0

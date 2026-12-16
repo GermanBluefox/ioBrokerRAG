@@ -32,7 +32,7 @@ Every build without `--full` is incremental:
 
 `--full` (or `FULL=1 deploy/rebuild.sh`) fetches and embeds everything; needed after a change of the embedding model, which otherwise disables the reuse automatically (model name and dimension are compared).
 
-Checkouts are sparse: only the included directories and the root files are downloaded (`--filter=blob:none --sparse`). Existing full checkouts keep working.
+Checkouts are sparse: only the included directories and the root files are downloaded (`--filter=blob:none --sparse`). Every sync runs `sparse-checkout set` again, so a checkout left incomplete by an interrupted build, or one whose `include` list grew, is repaired on the next sync; `plan_sync` lists such repositories as `incomplete` and syncs them even when the remote tip did not move. A hand-made source whose include path is still missing stops the build before embedding (#14). Existing full checkouts become sparse on their next sync.
 
 ### Numbers
 

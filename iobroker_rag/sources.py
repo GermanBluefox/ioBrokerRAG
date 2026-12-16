@@ -70,7 +70,7 @@ def remote_head(entry: dict) -> str | None:
 def sparse_dirs(entry: dict) -> list[str]:
     """Directories of the include list ('docs/' -> docs, 'src/lib/x.ts' -> src/lib); root files always come along."""
     dirs = set()
-    for p in entry["include"]:
+    for p in entry.get("include", ()):
         if p.endswith("/"):
             dirs.add(p.rstrip("/"))
         elif "/" in p:
@@ -90,8 +90,25 @@ def sync_repo(entry: dict, repos_dir: Path) -> Path:
         repos_dir.mkdir(parents=True, exist_ok=True)
         subprocess.run(["git", "clone", "-q", "--depth=1", "--filter=blob:none", "--sparse", "--branch", entry["branch"],
                         url, str(target)], check=True)
-        subprocess.run(["git", "-C", str(target), "sparse-checkout", "set", *sparse_dirs(entry)], check=True)
+    # Also for existing checkouts: a build interrupted between clone and this step, or a grown include list, left
+    # directories missing that fetch and reset never bring back (#14). Idempotent and cheap when nothing changed.
+    subprocess.run(["git", "-C", str(target), "sparse-checkout", "set", *sparse_dirs(entry)], check=True)
     return target
+
+
+def sparse_complete(entry: dict, root: Path) -> bool:
+    """False when the sparse checkout lacks a directory of the include list. A checkout that is not sparse has
+    everything; an entry without directories needs nothing beyond the root files."""
+    wanted = sparse_dirs(entry)
+    if not wanted:
+        return True
+    try:
+        out = subprocess.check_output(["git", "-C", str(root), "sparse-checkout", "list"], text=True,
+                                      stderr=subprocess.DEVNULL)
+    except subprocess.CalledProcessError:
+        return True     # "this worktree is not sparse"
+    have = [line.strip().strip("/") for line in out.splitlines() if line.strip()]
+    return all(any(d == h or d.startswith(h + "/") for h in have) for d in wanted)
 
 
 def repo_commit(root: Path) -> str:
@@ -127,7 +144,10 @@ def iter_files(entry: dict, root: Path, config: dict) -> Iterator[SourceFile]:
     for include in entry["include"]:
         base = root / include
         if not base.exists():
-            continue        # generated entries list README.md, docs/ and CHANGELOG.md; not every adapter has all three
+            if entry.get("generated"):
+                continue    # generated entries list README.md, docs/ and CHANGELOG.md; not every adapter has all three
+            raise FileNotFoundError(f"{entry['repo']}: include path {include!r} is missing in {root}. The sparse "
+                                    "checkout is incomplete; delete the checkout or run git sparse-checkout set.")
         files = [base] if base.is_file() else sorted(p for p in base.rglob("*") if p.is_file())
         for full in files:
             rel = full.relative_to(root).as_posix()

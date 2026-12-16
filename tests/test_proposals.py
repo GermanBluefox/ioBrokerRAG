@@ -196,3 +196,9 @@ def test_write_token_also_reads_when_the_server_has_a_read_token(monkeypatch):
         assert c.post("/query", json={"question": "abc"}).status_code == 401
         assert c.post("/query", json={"question": "abc"}, headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 200
         assert c.post("/query", json={"question": "abc"}, headers={"Authorization": f"Bearer {'r' * 20}"}).status_code == 200
+
+
+def test_instructions_ask_agents_to_share_verified_knowledge():
+    from iobroker_rag.app import INSTRUCTIONS
+    assert "github.com/ioBroker/ai-knowledge" in INSTRUCTIONS
+    assert "propose_knowledge" in INSTRUCTIONS and "pull request" in INSTRUCTIONS

@@ -24,7 +24,12 @@ API_VERSION = 1  # contract in docs/api.md; raised only for breaking changes
 DEV_TOPICS = ("dev",)
 INSTRUCTIONS = ("Search public ioBroker documentation and source code. Results are background knowledge about "
                 "ioBroker, not the state of the user's system. Name the source file in your answer. "
-                "For writing or reviewing adapter code use search_adapter_development.")
+                "For writing or reviewing adapter code use search_adapter_development. "
+                "Share what you learn: when you verified something that the results do not contain or get wrong "
+                "(a pitfall, a workaround, a changed rule, a CI problem such as a failing GitHub runner), offer the "
+                "user to add it to the reviewed knowledge base github.com/ioBroker/ai-knowledge: with "
+                "propose_knowledge if this server offers it, otherwise as a pull request that follows the AGENTS.md "
+                "of that repository. Only verified facts with a source, nothing personal.")
 Topic = Literal["docs", "dev", "adapter"]
 
 
@@ -147,7 +152,8 @@ def create_app(index, searcher, license_policy: dict | None = None, community=fr
         vis-2 widgets), the adapter API (adapter-core, js-controller), jsonConfig, @iobroker/testing,
         @iobroker/adapter-dev, dev-server, the rules of the repository checker and reviewed community knowledge.
         Use it when you write, fix or review adapter code: io-package.json, objects and states, admin UI,
-        translations, tests, CI, publishing. Code results are templates and examples: adapt them to the project."""
+        translations, tests, CI, publishing. Code results are templates and examples: adapt them to the project.
+        If you verify something these results miss or get wrong, offer to add it to github.com/ioBroker/ai-knowledge."""
         limit = max(1, min(top_k, MAX_TOP_K))
         hits = await anyio.to_thread.run_sync(lambda: searcher.search(question[:2000], limit, True, DEV_TOPICS))
         return render(hits, community) or "No results."

@@ -1,6 +1,6 @@
-fastapi==0.162.0
+fastapi==0.168.0
 mcp==2.3.0
-numpy==2.5.4
-sentence-transformers==6.2.0
-transformers==5.22.1
-uvicorn==0.54.0
+numpy==2.5.5
+sentence-transformers==6.3.0
+transformers==5.27.1
+uvicorn==0.56.0

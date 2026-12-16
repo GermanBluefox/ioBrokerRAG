@@ -5,13 +5,18 @@ import json
 import re
 import subprocess
 from dataclasses import dataclass
+from fnmatch import fnmatch
 from pathlib import Path
 from typing import Iterator
 
 TEXT_SUFFIXES = {".md", ".ts", ".js", ".tsx", ".json"}
+DOC_SUFFIXES = {".md"}
 LANG_DIR = re.compile(r"(?:^|/)docs/([a-z]{2}(?:-[a-z]{2})?)/", re.I)
 ADAPTERREF_EN = re.compile(r"^docs/en/adapterref/iobroker\.([^/]+)/", re.I)
 ADAPTER_REPO = re.compile(r"/iobroker\.([^/]+)$", re.I)
+# docs: documentation for users, dev: for adapter developers, adapter: documentation of one adapter.
+# A topic only narrows a search that asks for it; the general search covers all of them.
+TOPICS = ("docs", "dev", "adapter")
 
 
 @dataclass(frozen=True)
@@ -23,12 +28,34 @@ class SourceFile:
     license: str
     language: str
     kind: str
+    topic: str = "docs"
+
+
+def topic_of(entry: dict, rel: str) -> str:
+    """'topic_paths' (longest matching prefix) wins over 'topic'; generated adapter entries default to 'adapter'."""
+    paths = entry.get("topic_paths", {})
+    for prefix in sorted(paths, key=len, reverse=True):
+        if rel.startswith(prefix):
+            return paths[prefix]
+    return entry.get("topic", "adapter" if entry.get("generated") else "docs")
+
+
+def validate_entry(entry: dict) -> None:
+    topics = [entry.get("topic", "docs"), *entry.get("topic_paths", {}).values()]
+    unknown = sorted(set(topics) - set(TOPICS))
+    if unknown:
+        raise ValueError(f"{entry['repo']}: unknown topic {unknown}, allowed: {', '.join(TOPICS)}")
+    bad = [s for s in entry.get("suffixes", ()) if not s.startswith(".")]
+    if bad:
+        raise ValueError(f"{entry['repo']}: suffixes must start with a dot: {bad}")
 
 
 def load_config(path: Path) -> dict:
     """sources.json plus the generated adapter list next to it. Generated entries never override hand-made ones."""
     config = json.loads(path.read_text(encoding="utf-8"))
     config["indexed_adapters"] = set()
+    for entry in config["repos"]:
+        validate_entry(entry)
     generated = path.parent / config.get("generated", "sources.adapters.json")
     if not generated.exists():
         return config
@@ -115,11 +142,14 @@ def repo_commit(root: Path) -> str:
     return subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
 
 
-def is_excluded(rel: str, config: dict) -> bool:
+def is_excluded(rel: str, config: dict, entry: dict | None = None) -> bool:
+    """Global exclude_dirs and exclude_files, plus the entry's own 'exclude' (fnmatch patterns on the path)."""
     if Path(rel).name in config["exclude_files"]:
         return True
     padded = f"/{rel}"
-    return any(f"/{d}/" in padded for d in config["exclude_dirs"])
+    if any(f"/{d}/" in padded for d in config["exclude_dirs"]):
+        return True
+    return any(fnmatch(rel, p) for p in (entry or {}).get("exclude", ()))
 
 
 def is_duplicate_adapterref(rel: str, config: dict) -> bool:
@@ -141,6 +171,7 @@ def is_minified(text: str) -> bool:
 
 def iter_files(entry: dict, root: Path, config: dict) -> Iterator[SourceFile]:
     commit = repo_commit(root)
+    suffixes = {s.lower() for s in entry.get("suffixes", TEXT_SUFFIXES)}
     for include in entry["include"]:
         base = root / include
         if not base.exists():
@@ -151,7 +182,7 @@ def iter_files(entry: dict, root: Path, config: dict) -> Iterator[SourceFile]:
         files = [base] if base.is_file() else sorted(p for p in base.rglob("*") if p.is_file())
         for full in files:
             rel = full.relative_to(root).as_posix()
-            if full.suffix.lower() not in TEXT_SUFFIXES or is_excluded(rel, config) or is_duplicate_adapterref(rel, config):
+            if full.suffix.lower() not in suffixes or is_excluded(rel, config, entry) or is_duplicate_adapterref(rel, config):
                 continue
             if full.stat().st_size > config["max_file_bytes"]:
                 continue
@@ -159,4 +190,4 @@ def iter_files(entry: dict, root: Path, config: dict) -> Iterator[SourceFile]:
             if language not in config["languages"]:
                 continue
             yield SourceFile(entry["repo"], rel, full, commit, entry["license"], language,
-                             "doc" if full.suffix.lower() == ".md" else "code")
+                             "doc" if full.suffix.lower() in DOC_SUFFIXES else "code", topic_of(entry, rel))

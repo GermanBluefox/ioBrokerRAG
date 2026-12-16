@@ -4,7 +4,7 @@ Requirements: about 6 GB RAM and 16 GB disk with reranker. The embedding step ta
 
 1. Copy the repository to `/opt/iobroker-rag`, create the venv, download the models once into `hf/`.
 2. Install `deploy/iobroker-rag.service` and `deploy/iobroker-rag-rebuild.timer`.
-3. Optional: put `IOB_RAG_OLLAMA=http://<gpu-host>:11434` into `/etc/default/iobroker-rag` so the weekly rebuild embeds on a GPU.
+3. Optional: put `IOB_RAG_OLLAMA=http://<gpu-host>:11434` into `/etc/default/iobroker-rag` so the daily rebuild embeds on a GPU.
 
 The rebuild writes to `index/staging`, tests it on a spare port with `eval/run.py` and switches only if the test passes. The previous index stays in `index/previous`. To go back, swap `index/live` and `index/previous` and restart the service.
 
@@ -61,4 +61,37 @@ Retrieval test (`eval/run.py`, top 5 with reranker), before → after:
 
 The adapter sources did not improve the practice set; five questions lost their top-5 hit. All of them are general questions (orphaned objects, disabling an instance, VIS bindings, error messages) whose answer lives in the core documentation and that are now answered with chunks of unrelated adapter READMEs, mostly the German `adapterref` copies and adapter `docs/` folders. Two variants were measured against the same index and rejected: a rerank pool that puts unpenalized chunks first (release 26/30, practice 47/65) and `IOB_RAG_CORE_BOOST=4` (release 27/30 with hits@1 19, practice 48/65 with hits@1 30, MRR 0.552). The reranker, not the candidate pool, prefers the adapter chunks; a quota per source type is the next thing to try.
 
-Still to measure: size of a typical weekly change set and the time of an incremental run (first weekly timer run after this build).
+### Ranking fix in 0.5.0
+
+Since 0.4.0 every repository whose name looks like an adapter (`ioBroker.docs`, `ioBroker.js-controller`, ...) lost `CORE_BOOST` on general questions, so the core documentation competed with 800 adapter READMEs on equal terms. That explains a part of the drop above. 0.5.0 decides by topic: only `adapter` chunks (generated sources, javascript, admin, simple-api, mcp, the "What's new" pages of ioBroker.docs) and `rank_down` sources (js-controller) are ranked down when the question does not name them.
+
+Measured without a new build: the live server's top 20 for both sets (2026-12-16), the old penalty added back to the score and the new one subtracted. The server reranks 24 candidates and returns 20, so a chunk on rank 21 to 24 that the fix would lift is missing; the numbers after are a lower bound.
+
+| set | hits@1 | hits@5 | MRR |
+|---|---|---|---|
+| release set, 30 questions | 19 → 22 | 25 → 27 | 0.714 → 0.784 |
+| practice set, 65 questions | 26 → 28 | 43 → 43 | 0.481 → 0.505 |
+
+Rejected variants on the same data: without the "What's new" pages as `adapter` and without `rank_down` for js-controller (release hits@1 20, MRR 0.744; `history.md`, a 366 KB page of adapter news, became the first result for questions about MCP and Pushover); half the penalty for all `dev` documentation in general answers (release hits@1 21, practice hits@1 29, MRR 0.513).
+
+`eval/questions-dev.jsonl` (15 questions, `"topic": "dev"`) measures the developer search; it needs an index with topics.
+
+Still to measure: size of a typical daily change set and the time of an incremental run on the CPU.
+
+The timer runs daily (00:10) since 0.5.0, so merged knowledge is searchable the next day. An incremental run fetches only repositories with a new commit and embeds only changed chunks; the first run after adding sources embeds all their chunks once (on the CPU about one second per chunk).
+
+## Knowledge base and proposals
+
+[ioBroker/ai-knowledge](https://github.com/ioBroker/ai-knowledge) is a source like any other (`community: true` in `sources.json`). It has to exist before a build with this `sources.json`: a hand-made source that cannot be cloned stops the build.
+
+Agents without a GitHub account propose entries through the MCP tool `propose_knowledge` or `POST /knowledge/proposals`. The server checks a proposal and opens a pull request through a bot account; a maintainer reviews and merges it. To turn it on, put into the environment file of the service (`/etc/iobroker-rag.env`, mode 600):
+
+    IOB_RAG_WRITE_TOKENS=alice:<32 random hex>,ci-agent:<32 random hex>
+    IOB_RAG_GITHUB_TOKEN=<fine-grained token of the bot>
+    IOB_RAG_KNOWLEDGE_FORK=<bot>/ai-knowledge
+
+Give every contributor or agent its own token (`openssl rand -hex 32`): its name appears in the pull request, and removing the pair revokes it. Each token may open 20 pull requests a day (`IOB_RAG_PROPOSALS_PER_DAY`). A write token also reads when `IOB_RAG_TOKEN` is set.
+
+The bot needs a fork of the knowledge base and a token that may push to the fork and open pull requests in `ioBroker/ai-knowledge`; it needs no rights in the ioBroker organization. A fine-grained token covers the repositories of one owner only, so use a classic token of the bot account with the scope `public_repo`, and give that account nothing else. Without `IOB_RAG_KNOWLEDGE_FORK` it pushes branches to the knowledge base itself and needs write access there; branch protection on `main` must then require a review.
+
+`GET /health` reports `"proposals": true` when both variables are set.

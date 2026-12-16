@@ -4,6 +4,7 @@ qs=[json.loads(l) for l in open(os.environ.get('EVAL_FILE') or __file__.rsplit('
 h1=h5=0;mrr=0;T=[];miss=[]
 for x in qs:
     b={"question":x["q"],"top_k":5}
+    if x.get("topic"):b["topic"]=x["topic"]
     if not rer:b["rerank"]=False
     r=urllib.request.Request(url+'/query',data=json.dumps(b).encode(),headers={'Content-Type':'application/json'})
     t=time.time();d=json.load(urllib.request.urlopen(r,timeout=180));T.append(time.time()-t)

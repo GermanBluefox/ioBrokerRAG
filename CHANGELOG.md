@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- Topics: every chunk is `docs` (for users), `dev` (adapter development) or `adapter` (documentation of one adapter). `sources.json` sets them per entry (`topic`) or per path (`topic_paths`). `/query` takes an optional `topic`, the results report `topic` and `community`, `/stats` counts chunks per topic. An index built before topics keeps working; the next rebuild adds them, no `--full` needed.
+- New MCP tool `search_adapter_development`: searches only the topic `dev`, without ranking code down.
+- New developer sources: the templates of `create-adapter` (`templates/`, `src/lib/core/questions.ts`), all examples of `ioBroker.example`, `@iobroker/testing`, `@iobroker/adapter-dev`, `dev-server` and the rules of `ioBroker.repochecker`. The developer pages of ioBroker.docs, jsonConfig, adapter-core, js-controller and the socket libraries are marked `dev`.
+- Per source: `suffixes` (file types, e.g. `.yml`, `.jsx`, `.mjs` for the examples) and `exclude` (path patterns, e.g. `*/i18n/*`).
+- Fix: repositories named like adapters (`ioBroker.docs`, `ioBroker.repositories`, `ioBroker.socket-classes`) were ranked down like unrelated adapter READMEs on every general question since 0.4.0, the whole core documentation included. Only generated adapter sources and sources with `"topic": "adapter"` (javascript, admin, simple-api, mcp, the "What's new" pages of ioBroker.docs) are treated as adapters now. `"rank_down": true` keeps js-controller out of general answers unless the question names it; the developer search is not affected. Measured on the live results of 2026-12-16 (re-ranking of the returned top 20): release set hits@1 19 → 22, hits@5 25 → 27, MRR 0.714 → 0.784; practice set hits@1 26 → 28, hits@5 43 → 43, MRR 0.481 → 0.505. Takes effect with the next rebuild.
+- Community knowledge base: [ioBroker/ai-knowledge](https://github.com/ioBroker/ai-knowledge) is a source with `community: true`; its results are marked `community knowledge, reviewed`.
+- Proposals: with `IOB_RAG_WRITE_TOKENS` and `IOB_RAG_GITHUB_TOKEN` the server offers the MCP tool `propose_knowledge` and `POST /knowledge/proposals`. A proposal is checked (length, sources, tags, credentials, private addresses, privacy list) and becomes a pull request in the knowledge base; nothing reaches the index before a maintainer merged it.
+- The rebuild timer runs daily instead of weekly, so merged knowledge is searchable the next day. Incremental builds embed only changed chunks.
 - REST API version 1, documented in `docs/api.md`: request and response fields, errors, stability rules. `/openapi.json` now describes the response of `/query`, `/health` and `/stats`.
 - `/query` sources have two new fields: `repo` and `license_status` (`allow` / `review` / `deny`, from the license policy in `sources.json`).
 - `/health` reports `api_version`.

@@ -17,7 +17,11 @@ class FakeIndex:
 
 
 class FakeSearcher:
-    def search(self, question, top_k=5, rerank=True):
+    def __init__(self):
+        self.calls = []
+
+    def search(self, question, top_k=5, rerank=True, topics=None):
+        self.calls.append((question, top_k, topics))
         return [Hit("ioBroker/ioBroker.docs", "docs/en/adapterref/iobroker.shelly/README.md", "Setup", "text", "doc",
                     "en", "MIT", "abc", 1.0, 0.71)][:top_k]
 
@@ -47,7 +51,7 @@ def test_mcp_lists_and_calls_the_tool(client):
     init = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}
     assert rpc(client, "initialize", init).status_code == 200
     tools = rpc(client, "tools/list").json()["result"]["tools"]
-    assert [t["name"] for t in tools] == ["search_iobroker_docs"]
+    assert [t["name"] for t in tools] == ["search_iobroker_docs", "search_adapter_development"]
     r = rpc(client, "tools/call", {"name": "search_iobroker_docs", "arguments": {"question": "shelly", "top_k": 99}})
     assert "iobroker.shelly" in json.dumps(r.json()["result"])
 
@@ -67,7 +71,8 @@ def test_source_fields_are_complete_and_typed(client):
     assert set(d) == {"context", "sources", "query_time_ms", "total_results"}
     src = d["sources"][0]
     assert set(src) == {"file", "repo", "type", "language", "adapter", "section", "relevance", "score",
-                        "license", "license_status", "commit"}
+                        "license", "license_status", "commit", "topic", "community"}
+    assert src["topic"] == "docs" and src["community"] is False
     assert src["file"] == "ioBroker.docs/docs/en/adapterref/iobroker.shelly/README.md"
     assert src["repo"] == "ioBroker/ioBroker.docs" and src["type"] == "doc" and src["language"] == "en"
     assert src["license"] == "MIT" and src["license_status"] == "allow" and src["commit"] == "abc"
@@ -77,7 +82,7 @@ def test_source_fields_are_complete_and_typed(client):
 
 def test_license_status_follows_the_policy():
     class Copyleft(FakeSearcher):
-        def search(self, question, top_k=5, rerank=True):
+        def search(self, question, top_k=5, rerank=True, topics=None):
             hit = super().search(question, top_k, rerank)[0]
             hit.license = "AGPL-3.0"
             return [hit]
@@ -96,7 +101,8 @@ def test_unknown_fields_are_rejected(client):
 def test_health_reports_api_version(client):
     d = client.get("/health").json()
     assert d["status"] == "ok" and d["api_version"] == 1 and set(d) == {"status", "version", "api_version", "documents",
-                                                                         "model", "built_at"}
+                                                                         "model", "built_at", "proposals"}
+    assert d["proposals"] is False
 
 
 def test_openapi_documents_the_response(client):

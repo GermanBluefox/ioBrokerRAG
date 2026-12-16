@@ -24,7 +24,8 @@ from . import chunking, privacy, sources, store
 
 ROOT = Path(__file__).resolve().parent.parent
 BATCH = 16
-QUICK = ["ioBroker/ioBroker.javascript", "ioBroker/adapter-core", "ioBroker/ioBroker", "ioBroker/create-adapter"]
+QUICK = ["ioBroker/ioBroker.javascript", "ioBroker/adapter-core", "ioBroker/ioBroker", "ioBroker/create-adapter",
+         "ioBroker/ioBroker.example"]
 
 
 def chunk_key(heading: str, text: str) -> str:
@@ -103,18 +104,25 @@ def collect(config: dict, repos_dir: Path, to_sync: set[str] | None, only: list[
 def write_chunks(config: dict, repos_dir: Path, staging: Path, to_sync, only, limit: int | None) -> int:
     con = store.create(staging / "chunks.db")
     terms = privacy.load_terms(ROOT / "privacy.local.txt")
-    count, blocked, seen = 0, 0, set()
+    count, blocked = 0, 0
+    seen: dict[int, tuple[int, str]] = {}
     for f, heading, body in collect(config, repos_dir, to_sync, only):
         if privacy.find_hits(body, terms):
             blocked += 1
             continue
         fingerprint = hash((f.language, body))
         if fingerprint in seen:
+            # The first copy is kept. A developer source that repeats it (e.g. the jsonConfig README that
+            # ioBroker.docs also has) must still reach the developer search, so the kept copy takes its topic.
+            first, topic = seen[fingerprint]
+            if f.topic == "dev" and topic != "dev":
+                con.execute("UPDATE chunks SET topic = 'dev' WHERE id = ?", (first,))
+                seen[fingerprint] = (first, "dev")
             continue
-        seen.add(fingerprint)
         count += 1
-        con.execute("INSERT INTO chunks VALUES (?,?,?,?,?,?,?,?,?)",
-                    (count, f.repo, f.path, f.commit, f.license, f.language, f.kind, heading, body))
+        seen[fingerprint] = (count, f.topic)
+        con.execute(f"INSERT INTO chunks({store.COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (count, f.repo, f.path, f.commit, f.license, f.language, f.kind, heading, body, f.topic))
         if limit and count >= limit:
             break
     con.execute("INSERT INTO chunks_fts(chunks_fts) VALUES ('rebuild')")

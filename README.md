@@ -27,6 +27,12 @@ curl -X POST localhost:8321/query -H 'Content-Type: application/json' -d '{"ques
 
 To connect an AI model, use any MCP client with `http://<host>:8321/mcp`. Details in [integrations](docs/integrations.md). Scripts use the REST API, documented in [REST API](docs/api.md).
 
+## For adapter developers and their agents
+`search_adapter_development` (MCP) or `"topic": "dev"` (REST) searches only what adapter development needs: developer documentation, adapter API, jsonConfig, the templates of `@iobroker/create-adapter`, the example adapters of [ioBroker.example](https://github.com/ioBroker/ioBroker.example), `@iobroker/testing`, the repository checker rules and the community knowledge base.
+
+## Community knowledge
+What agents and developers learn and the documentation does not say goes into [ioBroker/ai-knowledge](https://github.com/ioBroker/ai-knowledge): one Markdown file per entry, contributed by pull request, merged by a maintainer after review, indexed by the next daily rebuild. Agents without a GitHub account use the MCP tool `propose_knowledge` (needs a write token); the server turns the proposal into a pull request.
+
 For long-term operation see [operations](docs/operations.md).
 
 ## Tests

@@ -6,11 +6,30 @@ The service speaks two protocols on the same port.
 `POST /query` with `{"question": "...", "top_k": 5}` returns `context` and `sources` with file, license and license status per result. Request and response fields, errors and the stability rules: [REST API](api.md). `GET /health` needs no token.
 
 ## MCP
-Streamable HTTP at `/mcp`, one tool: `search_iobroker_docs(question, top_k)`. Example for a client configuration:
+Streamable HTTP at `/mcp` with these tools:
+
+| Tool | For |
+|---|---|
+| `search_iobroker_docs(question, top_k=5)` | Everything: user documentation, adapters, scripts, error messages |
+| `search_adapter_development(question, top_k=8)` | Writing or reviewing adapter code. Searches only the topic `dev`: developer documentation, adapter API (adapter-core, js-controller), jsonConfig, `create-adapter` templates, the example adapters of `ioBroker.example`, `@iobroker/testing`, `@iobroker/adapter-dev`, dev-server, the repository checker rules and the community knowledge for developers. Code is not ranked down here. |
+| `propose_knowledge(title, body, sources, tags, topic, applies_to, agent)` | Only on servers that accept proposals and only with a write token: opens a pull request in [ioBroker/ai-knowledge](https://github.com/ioBroker/ai-knowledge). See [REST API](api.md#post-knowledgeproposals) for the fields and checks. |
+
+Example for a client configuration:
 
 ```json
 {"mcpServers": {"iobroker-docs": {"type": "http", "url": "http://<host>:8321/mcp"}}}
 ```
+
+Claude Code, read only and with a write token for proposals:
+
+```bash
+claude mcp add --transport http iobroker-docs https://rag.iobroker.net/mcp
+claude mcp add --transport http iobroker-docs https://rag.iobroker.net/mcp --header "Authorization: Bearer <write token>"
+```
+
+An agent that develops adapters works best with an instruction like this in its `AGENTS.md` or `CLAUDE.md`:
+
+> Before you write ioBroker adapter code, search with `search_adapter_development`; ioBroker changes faster than your training data. When you verified something the documentation does not say, propose it with `propose_knowledge`.
 
 ## ioBroker editors (`@iobroker/ai-gui`)
 `integrations/ai-gui/searchIoBrokerDocs.ts` is a tool for `createToolSet` of `@iobroker/ai-gui` 0.0.5.
@@ -32,3 +51,8 @@ Tested so far (2026-11-03): the file compiles against the published types, `crea
 | `IOB_RAG_CORE_BOOST` | penalty for code and unrelated adapter READMEs, default 2, 0 turns it off |
 | `IOB_RAG_INDEX` | index directory |
 | `IOB_RAG_OLLAMA` | build embeddings through Ollama, e.g. on a GPU machine |
+| `IOB_RAG_WRITE_TOKENS` | `name:token` pairs, comma separated, for `propose_knowledge`; a write token also reads |
+| `IOB_RAG_GITHUB_TOKEN` | token of the bot account that opens the pull requests |
+| `IOB_RAG_KNOWLEDGE_REPO` | repository of the knowledge base, default `ioBroker/ai-knowledge` |
+| `IOB_RAG_KNOWLEDGE_FORK` | the bot's fork of it; without it the bot needs write access to the repository |
+| `IOB_RAG_PROPOSALS_PER_DAY` | proposals per write token and day, default 20 |

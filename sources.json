@@ -1,5 +1,5 @@
 {
-  "_comment": "Allowlist. Only these public repositories are indexed. A repository is added only after its license was checked. Adapter repositories come from the generated file below (tools/sync_adapters.py).",
+  "_comment": "Allowlist. Only these public repositories are indexed. A repository is added only after its license was checked. Adapter repositories come from the generated file below (tools/sync_adapters.py). Per entry: topic (docs, dev, adapter) and topic_paths (path prefix -> topic) for the topic filter, suffixes (file types, default .md .ts .js .tsx .json), exclude (fnmatch patterns on the path), community (reviewed community knowledge, marked in results), rank_down (ranked down in the general search like an adapter README unless the question names the repository; the topic search is not affected).",
   "generated": "sources.adapters.json",
   "index_review": true,
   "license_policy": {
@@ -13,20 +13,26 @@
   "exclude_files": ["package-lock.json", "CHANGELOG_OLD.md"],
   "max_file_bytes": 400000,
   "repos": [
-    {"repo": "ioBroker/ioBroker.docs", "branch": "master", "license": "MIT", "include": ["docs/"]},
-    {"repo": "ioBroker/ioBroker.javascript", "branch": "master", "license": "MIT", "include": ["docs/", "README.md", "src/lib/sandbox.ts", "src/lib/javascript.d.ts"]},
-    {"repo": "ioBroker/ioBroker.js-controller", "branch": "master", "license": "MIT", "include": ["packages/", "README.md", "CHANGELOG.md"]},
-    {"repo": "ioBroker/ioBroker.admin", "branch": "master", "license": "MIT", "include": ["README.md", "packages/jsonConfig/", "src-admin/README.md"]},
-    {"repo": "ioBroker/adapter-core", "branch": "master", "license": "MIT", "include": ["README.md", "src/"]},
-    {"repo": "ioBroker/dm-utils", "branch": "main", "license": "MIT", "include": ["README.md", "src/"]},
-    {"repo": "ioBroker/ioBroker.simple-api", "branch": "master", "license": "MIT", "include": ["README.md", "docs/"]},
-    {"repo": "ioBroker/ioBroker.socket-classes", "branch": "main", "license": "MIT", "include": ["README.md", "src/"]},
-    {"repo": "ioBroker/socket-client", "branch": "main", "license": "MIT", "include": ["README.md", "src/"]},
-    {"repo": "ioBroker/webserver", "branch": "main", "license": "MIT", "include": ["README.md", "src/"]},
-    {"repo": "ioBroker/ioBroker.repositories", "branch": "master", "license": "MIT", "include": ["README.md"]},
+    {"repo": "ioBroker/ioBroker.docs", "branch": "master", "license": "MIT", "include": ["docs/"], "topic_paths": {"docs/en/dev/": "dev", "docs/de/dev/": "dev", "docs/en/history/": "adapter", "docs/de/history/": "adapter"}},
+    {"repo": "ioBroker/ioBroker.javascript", "branch": "master", "license": "MIT", "include": ["docs/", "README.md", "src/lib/sandbox.ts", "src/lib/javascript.d.ts"], "topic": "adapter"},
+    {"repo": "ioBroker/ioBroker.js-controller", "branch": "master", "license": "MIT", "include": ["packages/", "README.md", "CHANGELOG.md"], "topic": "dev", "rank_down": true},
+    {"repo": "ioBroker/ioBroker.admin", "branch": "master", "license": "MIT", "include": ["README.md", "packages/jsonConfig/", "src-admin/README.md"], "topic": "adapter", "topic_paths": {"packages/jsonConfig/": "dev"}},
+    {"repo": "ioBroker/adapter-core", "branch": "master", "license": "MIT", "include": ["README.md", "src/"], "topic": "dev"},
+    {"repo": "ioBroker/dm-utils", "branch": "main", "license": "MIT", "include": ["README.md", "src/"], "topic": "dev"},
+    {"repo": "ioBroker/ioBroker.simple-api", "branch": "master", "license": "MIT", "include": ["README.md", "docs/"], "topic": "adapter"},
+    {"repo": "ioBroker/ioBroker.socket-classes", "branch": "main", "license": "MIT", "include": ["README.md", "src/"], "topic": "dev"},
+    {"repo": "ioBroker/socket-client", "branch": "main", "license": "MIT", "include": ["README.md", "src/"], "topic": "dev"},
+    {"repo": "ioBroker/webserver", "branch": "main", "license": "MIT", "include": ["README.md", "src/"], "topic": "dev"},
+    {"repo": "ioBroker/ioBroker.repositories", "branch": "master", "license": "MIT", "include": ["README.md"], "topic": "dev"},
     {"repo": "ioBroker/ioBroker", "branch": "master", "license": "MIT", "include": ["README.md", "doc/"]},
-    {"repo": "ioBroker/create-adapter", "branch": "master", "license": "MIT", "include": ["README.md", "docs/"]},
-    {"repo": "ioBroker/ioBroker.mcp", "branch": "main", "license": "MIT", "include": ["README.md"]},
-    {"repo": "ioBroker/ai-core", "branch": "main", "license": "MIT", "include": ["README.md", "src/"]}
+    {"repo": "ioBroker/create-adapter", "branch": "master", "license": "MIT", "include": ["README.md", "docs/", "templates/", "src/lib/core/questions.ts"], "topic": "dev", "suffixes": [".md", ".ts", ".js", ".mjs", ".json"], "exclude": ["templates/_github/ISSUE_TEMPLATE/*"]},
+    {"repo": "ioBroker/ioBroker.mcp", "branch": "main", "license": "MIT", "include": ["README.md"], "topic": "adapter"},
+    {"repo": "ioBroker/ai-core", "branch": "main", "license": "MIT", "include": ["README.md", "src/"], "topic": "dev"},
+    {"repo": "ioBroker/ioBroker.example", "branch": "master", "license": "MIT", "topic": "dev", "include": ["README.md", "JavaScript/", "TypeScript/", "TypeScriptWithoutBuild/", "JavaScriptReact/", "TypeScriptReact/", "JavaScriptVIS/", "TypeScriptVIS/", "VIS/"], "suffixes": [".md", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".json", ".yml"], "exclude": ["*/i18n/*", "*/.vscode/*", "*/.github/ISSUE_TEMPLATE/*", "*/.github/auto-merge.yml", "*/.github/dependabot.yml", "*/.github/workflows/automerge-dependabot.yml", "*/admin/words.js"]},
+    {"repo": "ioBroker/testing", "branch": "master", "license": "MIT", "include": ["README.md", "CHANGELOG.md", "src/"], "topic": "dev"},
+    {"repo": "ioBroker/adapter-dev", "branch": "main", "license": "MIT", "include": ["README.md", "src/"], "topic": "dev", "exclude": ["*.test.ts"]},
+    {"repo": "ioBroker/dev-server", "branch": "main", "license": "MIT", "include": ["README.md", "CHANGELOG.md", "src/"], "topic": "dev"},
+    {"repo": "ioBroker/ioBroker.repochecker", "branch": "master", "license": "MIT", "include": ["README.md", "lib/"], "topic": "dev"},
+    {"repo": "ioBroker/ai-knowledge", "branch": "main", "license": "MIT", "include": ["knowledge/"], "suffixes": [".md"], "topic": "docs", "topic_paths": {"knowledge/dev/": "dev"}, "community": true}
   ]
 }

@@ -1,0 +1,15 @@
+{"q": "Wie lege ich in io-package.json die Standard-Konfiguration (native) eines neuen Adapters an?", "topic": "dev", "gold": ["io-package.json", "iopackage.md"]}
+{"q": "How do I write an integration test for my adapter with @iobroker/testing?", "topic": "dev", "gold": ["testing/README.md", "test/integration.js", "adaptertesting.md"]}
+{"q": "Which options does create-adapter ask for when generating a new adapter?", "topic": "dev", "gold": ["questions.ts", "create-adapter/README.md"]}
+{"q": "How does a TypeScript adapter run without a build step?", "topic": "dev", "gold": ["TypeScriptWithoutBuild/", "AGENTS.raw.md"]}
+{"q": "Wie füge ich in jsonConfig ein Textfeld mit übersetztem Label hinzu?", "topic": "dev", "gold": ["jsonConfig", "adapterjsonconfig.md"]}
+{"q": "What does the repository checker require for common.news in io-package.json?", "topic": "dev", "gold": ["M1000_IOPackageJson.js", "iopackage.md"]}
+{"q": "How is the GitHub Actions workflow test-and-release of an adapter set up?", "topic": "dev", "gold": ["test-and-release.yml", "_github"]}
+{"q": "Wie baue ich eine React-Oberfläche in src-admin für die Einstellungen meines Adapters?", "topic": "dev", "gold": ["src-admin", "JavaScriptReact", "TypeScriptReact"]}
+{"q": "How do I add vis-2 widgets to an adapter?", "topic": "dev", "gold": ["src-widgets", "VIS/", "adaptervis.md"]}
+{"q": "How do I debug my adapter with dev-server?", "topic": "dev", "gold": ["dev-server/README.md", "devserver.md", "adapterdebug.md"]}
+{"q": "Wie übersetze ich die Texte meines Adapters automatisch in alle Sprachen?", "topic": "dev", "gold": ["adapter-dev/README.md", "translate", "adaptertranslate.md"]}
+{"q": "Wie reagiere ich im Adapter auf Befehle, also State-Änderungen mit ack=false?", "topic": "dev", "gold": ["main.ts", "main.js", "adapterdev.md"]}
+{"q": "Where should an adapter store its own data files on disk?", "topic": "dev", "gold": ["adapter-core", "filestorage.md"]}
+{"q": "What should the AGENTS.md of an adapter project contain?", "topic": "dev", "gold": ["AGENTS.raw.md", "AGENTS.md"]}
+{"q": "How do I publish my adapter to npm and get it into the ioBroker repository?", "topic": "dev", "gold": ["adapterpublish.md", "ioBroker.repositories/README.md"]}

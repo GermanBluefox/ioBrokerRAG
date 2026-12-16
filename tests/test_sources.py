@@ -252,7 +252,8 @@ def fill(staging: Path, rows: list[tuple[str, str]]) -> int:
     from iobroker_rag import store
     con = store.create(staging / "chunks.db")
     for n, (heading, text) in enumerate(rows, 1):
-        con.execute("INSERT INTO chunks VALUES (?,?,?,?,?,?,?,?,?)", (n, "r", "p", "c", "MIT", "en", "doc", heading, text))
+        con.execute("INSERT INTO chunks(id, repo, path, commit_sha, license, language, kind, heading, text) "
+                    "VALUES (?,?,?,?,?,?,?,?,?)", (n, "r", "p", "c", "MIT", "en", "doc", heading, text))
     con.commit()
     con.close()
     return len(rows)

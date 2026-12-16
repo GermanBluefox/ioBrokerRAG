@@ -1,6 +1,7 @@
 # Contributing
 
-- **New source:** add it to `sources.json`. Only public repositories whose license is in the `allow` list of the policy below. `GITHUB_TOKEN=$(gh auth token) tools/check_sources.py` must pass locally; CI runs it only weekly and on manual dispatch, because 850 API calls per run exhaust the Actions token on busy days.
+- **Knowledge, not code:** facts, pitfalls and how-tos belong into [ioBroker/ai-knowledge](https://github.com/ioBroker/ai-knowledge), not into this repository.
+- **New source:** add it to `sources.json` with a `topic` (`docs`, `dev` or `adapter`). Only public repositories whose license is in the `allow` list of the policy below. `GITHUB_TOKEN=$(gh auth token) tools/check_sources.py` must pass locally; CI runs it only weekly and on manual dispatch, because 850 API calls per run exhaust the Actions token on busy days.
 - **Adapter sources:** do not edit `sources.adapters.json` by hand. Run `GITHUB_TOKEN=$(gh auth token) tools/sync_adapters.py` and commit the result; the pull request shows what changed.
 - **Test questions:** add them to `eval/questions.jsonl`. Write them yourself. Do not copy forum posts or private data.
 - **Code:** run `pytest`, keep changes small, explain the reason in the pull request.

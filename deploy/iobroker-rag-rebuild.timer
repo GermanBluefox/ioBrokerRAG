@@ -1,8 +1,8 @@
 [Unit]
-Description=Weekly ioBroker RAG rebuild
+Description=Daily ioBroker RAG rebuild (incremental: only changed repositories are fetched, only changed chunks embedded)
 
 [Timer]
-OnCalendar=Mon 00:10
+OnCalendar=*-*-* 00:10
 Persistent=false
 
 [Install]

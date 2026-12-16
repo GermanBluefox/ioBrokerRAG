@@ -5,12 +5,19 @@ import json
 import os
 from pathlib import Path
 
+from . import privacy
 from .app import create_app
 from .models import Embedder, Reranker
+from .proposals import Proposals
 from .search import Searcher
 from .store import Index
 
 ROOT = Path(__file__).resolve().parent.parent
 index = Index(Path(os.environ.get("IOB_RAG_INDEX", ROOT / "index" / "live")))
-policy = json.loads((ROOT / "sources.json").read_text()).get("license_policy")  # same policy as the build
-app = create_app(index, Searcher(index, Embedder(index.meta["embed_model"]), Reranker()), policy)
+config = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
+policy = config.get("license_policy")  # same policy as the build
+community = frozenset(r["repo"] for r in config["repos"] if r.get("community"))
+rank_down = frozenset(r["repo"] for r in config["repos"] if r.get("rank_down"))
+knowledge = Proposals.from_env(privacy.load_terms(ROOT / "privacy.local.txt"))
+searcher = Searcher(index, Embedder(index.meta["embed_model"]), Reranker(), rank_down)
+app = create_app(index, searcher, policy, community, knowledge)

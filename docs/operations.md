@@ -74,6 +74,34 @@ Measured without a new build: the live server's top 20 for both sets (2026-12-16
 
 Rejected variants on the same data: without the "What's new" pages as `adapter` and without `rank_down` for js-controller (release hits@1 20, MRR 0.744; `history.md`, a 366 KB page of adapter news, became the first result for questions about MCP and Pushover); half the penalty for all `dev` documentation in general answers (release hits@1 21, practice hits@1 29, MRR 0.513).
 
+### Adapter manuals in general answers
+
+0.5.0 still answered many general questions with the manual of one adapter: for "How do I create an alias for a state?" a page of the wled adapter came first, for script questions two of the first four results were wled pages, for a log message the troubleshooting pages of bambulab. These adapters bring dozens of pages in several languages, and their reranker score beats the core documentation by more than the penalty of 2. The core documentation also appeared twice, as the German and the English copy of the same page.
+
+Three rules for the general search, after the reranker:
+
+- The documentation of an adapter the question does not name loses `IOB_RAG_ADAPTER_PENALTY` (5) instead of `CORE_BOOST` (2). Core adapters (`"topic": "adapter"` in `sources.json`: javascript, admin, simple-api, mcp) keep 2, because questions about scripts or the admin rarely name them. `rank_down` sources (js-controller) count as adapters.
+- Of each such adapter only the first chunk stays in front; the others go behind all results.
+- The same page in another language (`docs/de/x.md` after `docs/en/x.md`) goes behind the other results. This one also applies to the developer search.
+
+Measured like the fix above: the live top 20 of 0.5.0 (2026-12-17), the penalty of 0.5.0 added back, the new rules applied with the functions of `search.py`. Rank 21 to 24 is missing, so the numbers after are a lower bound.
+
+| set | hits@1 | hits@5 | MRR |
+|---|---|---|---|
+| release set, 30 questions | 21 → 22 | 27 → 27 | 0.765 → 0.797 |
+| practice set, 65 questions | 28 → 32 | 43 → 52 | 0.504 → 0.593 |
+| developer set, 15 questions (`topic: dev`, only the translation rule) | 3 → 3 | 13 → 13 | 0.390 → 0.412 |
+
+On 10 questions where adapter manuals had come first (alias, reacting to a state change in a script, backup, in English, German and Russian), hits@1 rose from 1 to 5. Four questions lost a rank: "Cannot find js-controller" 2 → 3, a Grafana geomap panel 0 → 1, VIS widgets with missing datapoints 3 → 4 and a backup question in Russian 1 → 2.
+
+Rejected on the same data:
+
+- A penalty of 4 to 6 for every adapter including javascript and admin: script questions whose answer is the manual of the javascript adapter lost their hit, e.g. getState 5 → 9.
+- A penalty of 6: release hits@1 21.
+- Only one chunk per page, also from the same file, instead of only one language per page: practice MRR 0.595, as good as 0.593, but it hides the second chunk of the page that holds the answer.
+
+The practice set counts a hit per file, so pushing a second copy of the same page down helps the numbers by itself. The gain at hits@1 (practice 28 → 32, release 21 → 22) does not depend on that.
+
 `eval/questions-dev.jsonl` (15 questions, `"topic": "dev"`) measures the developer search; it needs an index with topics.
 
 Still to measure: size of a typical daily change set and the time of an incremental run on the CPU.

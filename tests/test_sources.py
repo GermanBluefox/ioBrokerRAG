@@ -140,11 +140,14 @@ def test_adapterref_duplicate_only_for_indexed_adapters_and_english():
 
 def test_adapter_name_and_penalty_for_adapter_repositories(monkeypatch):
     monkeypatch.setattr(search, "CORE_BOOST", 2.0)
+    monkeypatch.setattr(search, "ADAPTER_PENALTY", 5.0)
     assert sources.adapter_name("TA2k/ioBroker.Shelly") == "shelly" and sources.adapter_name("ioBroker/adapter-core") is None
     assert search.adapter_of("TA2k/ioBroker.shelly", "README.md") == "shelly"
-    assert search.core_penalty("Wie richte ich Backups ein?", "doc", "README.md", "TA2k/ioBroker.shelly") == 2.0
+    assert search.core_penalty("Wie richte ich Backups ein?", "doc", "README.md", "TA2k/ioBroker.shelly") == 5.0
     assert search.core_penalty("Shelly per MQTT binden", "doc", "README.md", "TA2k/ioBroker.shelly") == 0.0
-    assert search.core_penalty("Wie richte ich Backups ein?", "doc", "README.md", "ioBroker/ioBroker.javascript") == 2.0
+    q, js = "Wie richte ich Backups ein?", "ioBroker/ioBroker.javascript"
+    assert search.core_penalty(q, "doc", "README.md", js) == 5.0
+    assert search.core_penalty(q, "doc", "README.md", js, core=frozenset({"javascript"})) == 2.0   # a core adapter
 
 
 def git(repo: Path, *args: str) -> str:

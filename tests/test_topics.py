@@ -137,13 +137,14 @@ def test_index_built_before_topics_ignores_the_filter(tmp_path):
 def test_core_repositories_named_like_adapters_are_not_penalized(monkeypatch):
     """Before topics, ioBroker.docs counted as adapter 'docs' and lost CORE_BOOST on every general question."""
     monkeypatch.setattr(search, "CORE_BOOST", 2.0)
+    monkeypatch.setattr(search, "ADAPTER_PENALTY", 5.0)
     q = "Wie richte ich Backups ein?"
     assert search.core_penalty(q, "doc", "docs/de/basics/backup.md", "ioBroker/ioBroker.docs", "docs") == 0.0
-    assert search.core_penalty(q, "doc", "docs/de/basics/backup.md", "ioBroker/ioBroker.docs", "adapter") == 2.0
+    assert search.core_penalty(q, "doc", "docs/de/basics/backup.md", "ioBroker/ioBroker.docs", "adapter") == 5.0
     assert search.core_penalty(q, "doc", "README.md", "ioBroker/ioBroker.js-controller", "dev") == 0.0
     assert search.core_penalty(q, "code", "TypeScript/src/main.ts", "ioBroker/ioBroker.example", "dev") == 2.0
-    assert search.core_penalty(q, "doc", "docs/de/adapterref/iobroker.shelly/README.md", "ioBroker/ioBroker.docs", "docs") == 2.0
-    assert search.core_penalty(q, "doc", "README.md", "x/ioBroker.shelly", "adapter") == 2.0
+    assert search.core_penalty(q, "doc", "docs/de/adapterref/iobroker.shelly/README.md", "ioBroker/ioBroker.docs", "docs") == 5.0
+    assert search.core_penalty(q, "doc", "README.md", "x/ioBroker.shelly", "adapter") == 5.0
     assert search.adapter_of("ioBroker/ioBroker.example", "README.md", "dev") is None
 
 
@@ -169,6 +170,40 @@ def test_topic_search_skips_the_penalty_and_general_search_keeps_it(tmp_path, mo
     assert all(h.score == 1.0 for h in dev)
 
 
+def test_one_per_adapter_and_translations_last():
+    names = {1: None, 2: "wled", 3: "wled", 4: None, 5: "bambulab", 6: "wled"}
+    assert search.one_per_adapter([1, 2, 3, 4, 5, 6], names.get) == [1, 2, 4, 5, 3, 6]
+    paths = {1: "docs/de/a.md", 2: "docs/en/a.md", 3: "docs/de/b.md", 4: "docs/de/a.md", 5: "docs/zh-cn/a.md"}
+    assert search.translations_last([1, 2, 3, 4, 5], lambda i: ("r", paths[i])) == [1, 3, 4, 2, 5]   # 4: same file
+    assert search.translations_last([1, 2], lambda i: ("r" if i == 1 else "s", paths[i])) == [1, 2]   # other repository
+
+
+class NumberedReranker:
+    """Row n scores 1 - n/100, so the order before the penalties is the order of the rows."""
+    def score(self, question, texts):
+        return [1.0 - int(t.rsplit(" ", 1)[1]) / 100 for t in texts]
+
+
+def test_general_search_ranks_unnamed_adapter_manuals_down(tmp_path, monkeypatch):
+    monkeypatch.setattr(search, "CORE_BOOST", 2.0)
+    monkeypatch.setattr(search, "ADAPTER_PENALTY", 5.0)
+    rows = [("ioBroker/ioBroker.docs", "docs/de/basics/a.md", "doc", "docs"),
+            ("ioBroker/ioBroker.docs", "docs/en/basics/a.md", "doc", "docs"),
+            ("DrozmotiX/ioBroker.wled", "docs/de/x.md", "doc", "adapter"),
+            ("DrozmotiX/ioBroker.wled", "docs/de/y.md", "doc", "adapter"),
+            ("ioBroker/ioBroker.javascript", "README.md", "doc", "adapter")]
+    index = make_index(tmp_path / "i", rows)
+    embedder = type("E", (), {"encode": lambda self, texts: np.ones((1, 5), dtype=np.float32)})()
+    paths = lambda searcher, q: [h.path for h in searcher.search(q, 5)]
+    core = search.Searcher(index, embedder, NumberedReranker(), core=frozenset({"javascript"}))
+    # javascript loses 2 as a core adapter, wled 5; the second wled page goes behind, the English copy to the end
+    assert paths(core, "Wie richte ich Backups ein?") == ["docs/de/basics/a.md", "README.md", "docs/de/x.md",
+                                                          "docs/de/y.md", "docs/en/basics/a.md"]
+    plain = search.Searcher(index, embedder, NumberedReranker())
+    assert paths(plain, "Wie richte ich Backups ein?")[:3] == ["docs/de/basics/a.md", "docs/de/x.md", "README.md"]
+    assert paths(core, "WLED: Wie richte ich Backups ein?")[:3] == ["docs/de/basics/a.md", "docs/de/x.md", "docs/de/y.md"]
+
+
 def test_duplicate_text_keeps_the_first_copy_but_takes_the_dev_topic(tmp_path, monkeypatch):
     def fake_collect(config, repos_dir, to_sync, only):
         mk = lambda repo, path, topic: sources.SourceFile(repo, path, Path(path), "c", "MIT", "en", "doc", topic)
@@ -186,9 +221,10 @@ def test_duplicate_text_keeps_the_first_copy_but_takes_the_dev_topic(tmp_path, m
 
 def test_rank_down_keeps_a_developer_source_out_of_general_answers(monkeypatch):
     monkeypatch.setattr(search, "CORE_BOOST", 2.0)
+    monkeypatch.setattr(search, "ADAPTER_PENALTY", 5.0)
     jsc = frozenset({"ioBroker/ioBroker.js-controller"})
     path = "packages/controller/doc/classes/AdapterClass.md"
-    assert search.core_penalty("createState oder setObject?", "doc", path, "ioBroker/ioBroker.js-controller", "dev", jsc) == 2.0
+    assert search.core_penalty("createState oder setObject?", "doc", path, "ioBroker/ioBroker.js-controller", "dev", jsc) == 5.0
     assert search.core_penalty("Was ist neu im js-controller 7?", "doc", path, "ioBroker/ioBroker.js-controller", "dev", jsc) == 0.0
     assert search.core_penalty("createState oder setObject?", "doc", path, "ioBroker/ioBroker.js-controller", "dev") == 0.0
 

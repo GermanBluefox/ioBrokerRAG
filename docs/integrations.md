@@ -48,7 +48,8 @@ Tested so far (2026-11-03): the file compiles against the published types, `crea
 | `IOB_RAG_TOKEN` | if set, every request except `/health` needs `Authorization: Bearer <token>` |
 | `IOB_RAG_CORS` | comma separated origins allowed from a browser |
 | `IOB_RAG_RERANK_POOL` | candidates for the reranker, fewer is faster |
-| `IOB_RAG_CORE_BOOST` | penalty for code and unrelated adapter READMEs, default 2, 0 turns it off |
+| `IOB_RAG_CORE_BOOST` | penalty for code and for core adapters (javascript, admin, simple-api, mcp) the question does not name, default 2, 0 turns it off |
+| `IOB_RAG_ADAPTER_PENALTY` | penalty for the documentation of any other adapter and for `rank_down` sources the question does not name, default 5 |
 | `IOB_RAG_INDEX` | index directory |
 | `IOB_RAG_OLLAMA` | build embeddings through Ollama, e.g. on a GPU machine |
 | `IOB_RAG_WRITE_TOKENS` | `name:token` pairs, comma separated, for `propose_knowledge`; a write token also reads |

@@ -78,8 +78,9 @@ def test_search_without_and_with_reranker():
 
 def test_core_penalty(monkeypatch):
     monkeypatch.setattr(search, "CORE_BOOST", 2.0)
+    monkeypatch.setattr(search, "ADAPTER_PENALTY", 5.0)
     readme = "docs/de/adapterref/iobroker.shelly/README.md"
-    assert search.core_penalty("Wie richte ich Backups ein?", "doc", readme) == 2.0
+    assert search.core_penalty("Wie richte ich Backups ein?", "doc", readme) == 5.0
     assert search.core_penalty("Shelly per MQTT binden", "doc", readme) == 0.0
     assert search.core_penalty("Wie richte ich Backups ein?", "doc", "docs/de/basics/x.md") == 0.0
     assert search.core_penalty("setState", "code", "packages/x.ts") == 2.0

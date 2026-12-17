@@ -62,6 +62,21 @@ def test_mcp_opens_no_event_stream(client):
     assert r.status_code == 405 and r.headers["allow"] == "POST"
     assert rpc(client, "tools/list").status_code == 200
 
+def test_mcp_offers_no_subscription_stream(client):
+    # Protocol 2026-07-28: a subscriptions/listen response is a stream that stays open, one per client.
+    meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {"name": "t", "version": "1"},
+            "io.modelcontextprotocol/clientCapabilities": {}}
+    headers = {**MCP_HEADERS, "MCP-Protocol-Version": "2026-07-28"}
+
+    def call(method, params):
+        body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": {"_meta": meta, **params}}
+        return client.post("/mcp", json=body, headers={**headers, "Mcp-Method": method})
+
+    assert call("server/discover", {}).json()["result"]["capabilities"]["tools"]["listChanged"] is False
+    listen = call("subscriptions/listen", {"notifications": {"toolsListChanged": True}})
+    assert listen.json()["error"]["code"] == -32601
+
 def test_token(monkeypatch):
     monkeypatch.setenv("IOB_RAG_TOKEN", "secret")
     with TestClient(create_app(FakeIndex(), FakeSearcher())) as c:

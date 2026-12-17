@@ -135,7 +135,9 @@ def create_app(index, searcher, license_policy: dict | None = None, community=fr
     """community: repositories of the reviewed knowledge base. knowledge: accepts proposals when set."""
     token = os.environ.get("IOB_RAG_TOKEN", "")
     origins = [o.strip() for o in os.environ.get("IOB_RAG_CORS", "").split(",") if o.strip()]
-    mcp = MCPServer("ioBroker RAG", version=__version__, instructions=INSTRUCTIONS)
+    # No subscriptions: the tools never change, and every subscriptions/listen stream (protocol 2026-07-28) would hold a
+    # connection open for as long as the client runs, like GET /mcp below.
+    mcp = MCPServer("ioBroker RAG", version=__version__, instructions=INSTRUCTIONS, subscriptions=False)
 
     @mcp.tool()
     async def search_iobroker_docs(question: str, top_k: int = 5) -> str:

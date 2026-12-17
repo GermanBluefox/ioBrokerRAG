@@ -281,3 +281,31 @@ def test_incremental_embedding_reuses_unchanged_chunks(tmp_path, monkeypatch):
     other = tmp_path / "other"
     other.mkdir()
     assert build.embed_all(other, fill(other, [("A", "alpha")]), build.Previous(live))["reused"] == 0
+
+
+def test_resume_needs_written_chunks(tmp_path):
+    """A build that failed in write_chunks leaves chunks.db without chunks: nothing to resume (empty index test)."""
+    import sqlite3
+
+    from iobroker_rag import store
+    assert build.staged_chunks(tmp_path / "missing") == 0
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    con = sqlite3.connect(staging / "chunks.db")
+    con.executescript(store.SCHEMA)
+    con.commit()
+    assert build.staged_chunks(staging) == 0
+    con.execute("INSERT INTO chunks (id, repo, path, heading, text) VALUES (1, 'o/r', 'a.md', 'h', 't')")
+    con.commit()
+    con.close()
+    assert build.staged_chunks(staging) == 1
+
+
+def test_simple_api_has_no_docs_folder():
+    """ioBroker.simple-api has no docs/ folder, and a missing include path stops the build (sources.iter_files).
+    tools/check_sources.py finds such paths; this keeps the one already found from coming back."""
+    import json
+    from pathlib import Path
+    entries = json.loads((Path(__file__).resolve().parent.parent / "sources.json").read_text(encoding="utf-8"))["repos"]
+    simple_api = next(e for e in entries if e["repo"] == "ioBroker/ioBroker.simple-api")
+    assert simple_api["include"] == ["README.md"]

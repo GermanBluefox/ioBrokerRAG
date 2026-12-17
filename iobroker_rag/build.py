@@ -219,6 +219,18 @@ def switch(index_dir: Path, staging: Path) -> None:
     staging.rename(live)
 
 
+def staged_chunks(staging: Path) -> int:
+    """Number of chunks in an unfinished staging build, 0 if there is none or its chunks were never written."""
+    try:
+        con = sqlite3.connect(f"file:{staging / 'chunks.db'}?mode=ro", uri=True)
+        try:
+            return con.execute("SELECT count(*) FROM chunks").fetchone()[0]
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--skip-sync", action="store_true", help="use the checkouts as they are")
@@ -235,9 +247,12 @@ def main() -> None:
     config = sources.load_config(ROOT / "sources.json")
     index_dir = ROOT / "index"
     staging, live = index_dir / "staging", index_dir / "live"
-    if args.resume:
-        count = sqlite3.connect(staging / "chunks.db").execute("SELECT count(*) FROM chunks").fetchone()[0]
-    else:
+    count = staged_chunks(staging) if args.resume else 0
+    if args.resume and not count:
+        # write_chunks commits once at its end: a build that failed there leaves a staging index without chunks.
+        # Resuming it would "embed" nothing and test an empty index.
+        print("nothing to resume: the staging index has no chunks, building it again", flush=True)
+    if not count:
         previous_commits = {} if args.full else indexed_commits(live)
         if args.skip_sync:
             to_sync: set[str] | None = set()

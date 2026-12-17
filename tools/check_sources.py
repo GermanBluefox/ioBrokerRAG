@@ -64,6 +64,12 @@ def check(entry: dict, generated: bool) -> list[str]:
             problems.append(f"io-package.json claims {claimed} (information)")
     elif verdict != "allow":
         problems.append(f"license {found} is not allowed for a hand-made source")
+    if not generated:
+        # a missing include path stops the build (sources.iter_files), so find it here first
+        for include in entry["include"]:
+            url = f"https://api.github.com/repos/{entry['repo']}/contents/{include.rstrip('/')}?ref={entry['branch']}"
+            if github(url) is None:
+                problems.append(f"include path {include} does not exist on branch {entry['branch']}")
     return problems
 
 

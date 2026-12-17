@@ -56,6 +56,12 @@ def test_mcp_lists_and_calls_the_tool(client):
     assert "iobroker.shelly" in json.dumps(r.json()["result"])
 
 
+def test_mcp_opens_no_event_stream(client):
+    # One open stream per client filled the connection limit per IP of nginx: 429 for every other request.
+    r = client.get("/mcp", headers={"Accept": "text/event-stream"})
+    assert r.status_code == 405 and r.headers["allow"] == "POST"
+    assert rpc(client, "tools/list").status_code == 200
+
 def test_token(monkeypatch):
     monkeypatch.setenv("IOB_RAG_TOKEN", "secret")
     with TestClient(create_app(FakeIndex(), FakeSearcher())) as c:

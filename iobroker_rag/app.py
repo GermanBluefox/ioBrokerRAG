@@ -11,7 +11,7 @@ from typing import Literal
 import anyio
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.transport_security import TransportSecuritySettings
@@ -273,6 +273,13 @@ def create_app(index, searcher, license_policy: dict | None = None, community=fr
         if q.include_prompt:
             answer["prompt"] = f"Answer using only this ioBroker context. Name the source.\n\n{context}\n\nQuestion: {q.question}"
         return answer
+
+    @app.get("/mcp", include_in_schema=False)
+    def no_event_stream() -> Response:
+        # Stateless: the server never sends on its own. The SDK would still answer GET with an event stream that stays
+        # open, one per connected client, and fill nginx's connection limit per IP (429 for everything after that).
+        # 405 is the answer the MCP specification gives for "no stream here"; clients then only POST.
+        return Response(status_code=405, headers={"Allow": "POST"})
 
     app.mount("/", mcp_app)
     return app

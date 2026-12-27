@@ -3,7 +3,7 @@ Description=Daily ioBroker RAG rebuild (incremental: only changed repositories a
 
 [Timer]
 OnCalendar=*-*-* 00:10
-Persistent=false
+Persistent=true
 
 [Install]
 WantedBy=timers.target

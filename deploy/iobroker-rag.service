@@ -5,6 +5,8 @@ After=network-online.target
 [Service]
 User=rag
 WorkingDirectory=/opt/iobroker-rag
+# Tokens and settings, see docs/operations.md. Read by systemd as root, so root:rag 640 is enough.
+EnvironmentFile=-/etc/default/iobroker-rag
 Environment=HF_HOME=/opt/iobroker-rag/hf HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 ExecStart=/opt/iobroker-rag/.venv/bin/uvicorn iobroker_rag.server:app --host 0.0.0.0 --port 8321
 Restart=on-failure

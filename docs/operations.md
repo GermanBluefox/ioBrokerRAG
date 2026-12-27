@@ -3,8 +3,34 @@
 Requirements: about 6 GB RAM and 16 GB disk with reranker. The embedding step takes about one second per chunk without GPU, or about 20 minutes in total on a GPU through Ollama.
 
 1. Copy the repository to `/opt/iobroker-rag`, create the venv, download the models once into `hf/`.
-2. Install `deploy/iobroker-rag.service` and `deploy/iobroker-rag-rebuild.timer`.
-3. Optional: put `IOB_RAG_OLLAMA=http://<gpu-host>:11434` into `/etc/default/iobroker-rag` so the daily rebuild embeds on a GPU.
+2. Install the units and start them, see [Update](#update) for the commands.
+3. Optional: put settings into `/etc/default/iobroker-rag`, e.g. `IOB_RAG_OLLAMA=http://<gpu-host>:11434` so the daily rebuild embeds on a GPU. The server and the rebuild both read this file.
+
+`/etc/default/iobroker-rag` may hold tokens, so create it readable for the service only (the default of Debian is 644):
+
+    touch /etc/default/iobroker-rag
+    chown root:rag /etc/default/iobroker-rag
+    chmod 640 /etc/default/iobroker-rag
+
+`rebuild.sh` reads it as a shell script: one `NAME=value` per line, no spaces in a value. Restart `iobroker-rag` after a change.
+
+## Update
+
+The units are copies in `/etc/systemd/system`, so a `git pull` alone does not change them. As root, with the checkout owned by `rag`:
+
+    cd /opt/iobroker-rag
+    runuser -u rag -- git pull --ff-only
+    runuser -u rag -- .venv/bin/pip install -r requirements.txt
+    cp deploy/iobroker-rag.service deploy/iobroker-rag-rebuild.service deploy/iobroker-rag-rebuild.timer /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable iobroker-rag
+    systemctl enable --now iobroker-rag-rebuild.timer
+    systemctl restart iobroker-rag
+    curl -s localhost:8321/health
+    systemctl start --no-block iobroker-rag-rebuild    # first rebuild, brings new sources and topics
+    journalctl -fu iobroker-rag-rebuild
+
+The rebuild restarts the server when it is done. On a new installation without an index, run the rebuild before the server. With `Persistent=true` the timer catches up on a run that was missed while the machine was off.
 
 The rebuild writes to `index/staging`, tests it on a spare port with `eval/run.py` and switches only if the test passes. The previous index stays in `index/previous`. To go back, swap `index/live` and `index/previous` and restart the service.
 
@@ -112,14 +138,14 @@ The timer runs daily (00:10) since 0.5.0, so merged knowledge is searchable the 
 
 [ioBroker/ai-knowledge](https://github.com/ioBroker/ai-knowledge) is a source like any other (`community: true` in `sources.json`). It has to exist before a build with this `sources.json`: a hand-made source that cannot be cloned stops the build.
 
-Agents without a GitHub account propose entries through the MCP tool `propose_knowledge` or `POST /knowledge/proposals`. The server checks a proposal and opens a pull request through a bot account; a maintainer reviews and merges it. To turn it on, put into the environment file of the service (`/etc/iobroker-rag.env`, mode 600):
+Agents without a GitHub account propose entries through the MCP tool `propose_knowledge` or `POST /knowledge/proposals`. The server checks a proposal and opens a pull request through a bot account; a maintainer reviews and merges it. To turn it on, put into `/etc/default/iobroker-rag` (owner `root:rag`, mode 640, see above):
 
     IOB_RAG_WRITE_TOKENS=alice:<32 random hex>,ci-agent:<32 random hex>
-    IOB_RAG_GITHUB_TOKEN=<fine-grained token of the bot>
+    IOB_RAG_GITHUB_TOKEN=<classic token of the bot, scope public_repo>
     IOB_RAG_KNOWLEDGE_FORK=<bot>/ai-knowledge
 
 Give every contributor or agent its own token (`openssl rand -hex 32`): its name appears in the pull request, and removing the pair revokes it. Each token may open 20 pull requests a day (`IOB_RAG_PROPOSALS_PER_DAY`). A write token also reads when `IOB_RAG_TOKEN` is set.
 
-The bot needs a fork of the knowledge base and a token that may push to the fork and open pull requests in `ioBroker/ai-knowledge`; it needs no rights in the ioBroker organization. A fine-grained token covers the repositories of one owner only, so use a classic token of the bot account with the scope `public_repo`, and give that account nothing else. Without `IOB_RAG_KNOWLEDGE_FORK` it pushes branches to the knowledge base itself and needs write access there; branch protection on `main` must then require a review.
+The bot needs a fork of the knowledge base and a token that may push to the fork and open pull requests in `ioBroker/ai-knowledge`; it needs no rights in the ioBroker organization. A fine-grained token covers the repositories of one owner only, so use a classic token of the bot account with the scope `public_repo`. That token can push to every public repository the account can write to, so use a dedicated account that owns nothing but its fork of `ai-knowledge`. Without `IOB_RAG_KNOWLEDGE_FORK` it pushes branches to the knowledge base itself and needs write access there; branch protection on `main` must then require a review.
 
 `GET /health` reports `"proposals": true` when both variables are set.

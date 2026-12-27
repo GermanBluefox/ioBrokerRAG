@@ -8,6 +8,9 @@ export HF_HOME=/opt/iobroker-rag/hf HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=fals
 # Set IOB_RAG_OLLAMA=http://<gpu-host>:11434 in /etc/default/iobroker-rag to embed on a GPU; without it the build runs on the CPU.
 [ -f /etc/default/iobroker-rag ] && . /etc/default/iobroker-rag
 export IOB_RAG_OLLAMA
+# The file also configures the server. The test server below listens on 127.0.0.1 only: with IOB_RAG_TOKEN it would answer
+# eval/run.py with 401, and neither it nor the build needs the tokens for proposals.
+unset IOB_RAG_TOKEN IOB_RAG_WRITE_TOKENS IOB_RAG_GITHUB_TOKEN
 MIN_HITS="${MIN_HITS:-25}"
 MODE=""
 [ "${FULL:-0}" = "1" ] && MODE="--full"

@@ -1,4 +1,4 @@
-fastapi==0.168.0
+fastapi==0.168.3
 httpx
 mcp==2.3.0
 numpy==2.5.5

@@ -165,7 +165,7 @@ def create_app(index, searcher, license_policy: dict | None = None, community=fr
         name = knowledge.tokens.name_of(sent) if sent else None
         if not name:
             return 401, "needs a write token: HTTP header 'Authorization: Bearer <token>'", []
-        agent = " ".join(body.agent.split())[:60]
+        agent = " ".join(body.agent.split())     # not cut: the checks must see all of it
         p = proposals.Proposal(body.title, body.body, body.sources, body.tags, body.topic, body.applies_to.strip(),
                                f"{name} ({agent})" if agent else name)
         problems = proposals.check(p, knowledge.terms)

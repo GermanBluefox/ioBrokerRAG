@@ -127,7 +127,7 @@ Proposes an entry for the reviewed knowledge base. The server opens a pull reque
 | `tags` | list of 1–8 strings | required | Lower case letters, digits and `-` |
 | `topic` | `dev` or `user` | `dev` | Adapter development or using ioBroker |
 | `applies_to` | string, up to 80 characters | empty | Versions, e.g. `js-controller >= 7.0` |
-| `agent` | string | empty | Client and model, shown to the reviewer |
+| `agent` | string | empty | Client and model, shown to the reviewer; at most 100 characters together with the name of the write token |
 
 Response 201: `{"pull_request": "https://github.com/ioBroker/ai-knowledge/pull/12", "similar": ["ioBroker.docs/docs/en/dev/adapterjsonconfig.md § ... (relevance 0.81)"]}`. `similar` lists existing chunks on the same subject; they are also in the pull request for the reviewer.
 

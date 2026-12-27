@@ -3,13 +3,13 @@
 An agent submits an entry, a bot account opens a pull request with it. Nothing reaches the index before a
 maintainer merged the pull request; the next rebuild then indexes it like any other source.
 
-Configuration (environment, e.g. /etc/iobroker-rag.env):
+Configuration (environment, /etc/default/iobroker-rag for the systemd units, see docs/operations.md):
   IOB_RAG_WRITE_TOKENS       name:token pairs, comma-separated. The name appears in the pull request, so a
                              token can be traced and revoked on its own.
   IOB_RAG_GITHUB_TOKEN       token of the bot account: may push to the fork and open pull requests upstream
                              (a classic token with public_repo; fine-grained tokens cover one owner only).
   IOB_RAG_KNOWLEDGE_REPO     upstream repository, default ioBroker/ai-knowledge
-  IOB_RAG_KNOWLEDGE_FORK     the bot's fork, e.g. bloop-herbert-bot/ai-knowledge. Without it the branch is pushed
+  IOB_RAG_KNOWLEDGE_FORK     the bot's fork, <bot>/ai-knowledge. Without it the branch is pushed
                              to the upstream repository, which then needs write access for the bot.
   IOB_RAG_PROPOSALS_PER_DAY  per token, default 20
 """
@@ -37,8 +37,11 @@ SECRET = re.compile(r"(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-
                     r"|sk-[A-Za-z0-9]{32,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY"
                     r"|AIza[0-9A-Za-z_-]{35})")
 PRIVATE_NET = re.compile(r"\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b")
-EMAIL = re.compile(r"[\w.+-]+@([\w-]+\.[\w.-]+)")
-EXAMPLE_DOMAINS = ("example.com", "example.org", "example.net", "github.com", "mail.com")
+# The last label has letters only, so a package version (iobroker.javascript@8.1.2) is no address.
+EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@(?:[\w-]+\.)+[^\W\d_]{2,}")
+EXAMPLE_DOMAINS = ("example.com", "example.org", "example.net")
+SSH_USER = "git@github.com"     # clone URLs, no person
+MAX_AUTHOR = 100
 LIMITS = {"title": (10, 120), "body": (200, 20000)}
 FENCE = re.compile(r"^\s*(```|~~~)")
 
@@ -54,6 +57,18 @@ def headings(text: str) -> list[tuple[int, str]]:
         if m:
             found.append((len(m.group(1)), m.group(2).strip()))
     return found
+
+
+def is_placeholder(address: str) -> bool:
+    """True for the example domains and their subdomains; gmail.com or notexample.com are real."""
+    address = address.lower()
+    domain = address.rpartition("@")[2]
+    return address == SSH_USER or any(domain == d or domain.endswith("." + d) for d in EXAMPLE_DOMAINS)
+
+
+def without_mentions(text: str) -> str:
+    """Text for commit messages and code spans: '@name' would notify a person or team on GitHub."""
+    return " ".join(text.replace("@", "").replace("`", "").split())
 
 
 @dataclass
@@ -85,6 +100,8 @@ def check(p: Proposal, terms: list[str]) -> list[str]:
         problems.append("sources: 1 to 10 https links to official documentation or code that support the entry")
     if len(p.applies_to) > 80:
         problems.append("applies_to: at most 80 characters, e.g. 'js-controller >= 7.0'")
+    if len(p.author) > MAX_AUTHOR:
+        problems.append(f"agent: too long, at most {MAX_AUTHOR} characters together with the name of the token")
     if p.body.lstrip().startswith("---"):
         problems.append("body: no front matter, it is generated from the other fields")
     heads = headings(p.body)
@@ -92,12 +109,12 @@ def check(p: Proposal, terms: list[str]) -> list[str]:
         problems.append("body: no '# ' heading, the title becomes the heading; use '## ' for sections")
     if any(text.lower() == "sources" for _, text in heads):
         problems.append("body: no '## Sources' section, it is generated from the field sources")
-    text = "\n".join([p.title, p.body, p.applies_to, *p.sources])
+    text = "\n".join([p.title, p.body, p.applies_to, p.author, *p.tags, *p.sources])   # everything that is published
     if SECRET.search(text):
         problems.append("contains something that looks like a credential (token, key); remove it")
     if privacy.find_hits(text, terms):
         problems.append("contains a term from the privacy list of this server; remove personal or customer data")
-    emails = [d for d in EMAIL.findall(p.body) if not d.lower().rstrip(".").endswith(EXAMPLE_DOMAINS)]
+    emails = [a for a in EMAIL.findall(text) if not is_placeholder(a)]
     if PRIVATE_NET.search(text) or emails:
         problems.append("contains a private IP address or an e-mail address; use placeholders like 192.0.2.10")
     return problems
@@ -123,8 +140,8 @@ def render(p: Proposal, today: str) -> str:
 
 
 def pr_body(p: Proposal, path: str) -> str:
-    similar = "\n".join(f"- {s}" for s in p.similar) or "- none found"
-    return (f"Proposed through the `propose_knowledge` tool of the ioBroker RAG server by **{p.author}**.\n\n"
+    similar = "\n".join(f"- `{without_mentions(s)}`" for s in p.similar) or "- none found"
+    return (f"Proposed through the `propose_knowledge` tool of the ioBroker RAG server by `{without_mentions(p.author)}`.\n\n"
             f"File: `{path}`\n\n"
             "### Existing entries and documentation on the same subject\n"
             f"{similar}\n\n"
@@ -221,7 +238,8 @@ class Publisher:
         gh.call("POST", f"/repos/{target}/git/refs", {"ref": f"refs/heads/{branch}", "sha": head["object"]["sha"]})
         content = base64.b64encode(render(p, today).encode("utf-8")).decode()
         gh.call("PUT", f"/repos/{target}/contents/{path}", {
-            "message": f"Add knowledge: {p.title.strip()}\n\nProposed by {p.author} through the ioBroker RAG server.",
+            "message": (f"Add knowledge: {without_mentions(p.title)}\n\n"
+                        f"Proposed by {without_mentions(p.author)} through the ioBroker RAG server."),
             "content": content, "branch": branch})
         owner = target.split("/")[0]
         pr = gh.call("POST", f"/repos/{self.repo}/pulls", {

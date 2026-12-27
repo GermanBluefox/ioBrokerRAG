@@ -59,6 +59,43 @@ def test_check_allows_placeholder_addresses():
     assert proposals.check(good(body=BODY + "\nauthor@example.com, 192.0.2.10, `npm i @iobroker/testing`"), []) == []
 
 
+@pytest.mark.parametrize("address", [
+    "max.mustermann@gmail.com", "jane@hotmail.com", "x@googlemail.com", "x@mail.com", "x@web.de", "x@notexample.com",
+    "jane@github.com", "1234+jane@users.noreply.github.com"])
+def test_check_rejects_real_addresses(address):
+    problems = proposals.check(good(body=f"{BODY}\nWrite to {address}."), [])
+    assert len(problems) == 1 and "e-mail" in problems[0], problems
+
+
+@pytest.mark.parametrize("text", [
+    "me@example.com", "me@mail.example.org", "git@github.com:ioBroker/testing.git", "npm i iobroker.javascript@8.1.2",
+    "npm i @iobroker/adapter-core@3.0.0-beta.1"])
+def test_check_allows_placeholders_and_package_versions(text):
+    assert proposals.check(good(body=f"{BODY}\n{text}"), []) == []
+
+
+@pytest.mark.parametrize("leak, word", [
+    ("max@web.de", "e-mail"), ("ghp_" + "a" * 36, "credential"), ("192.168.1.20", "private IP"),
+    ("musterfirma", "privacy list")])
+@pytest.mark.parametrize("name, value", [
+    ("title", "Labels of {} are keys"), ("body", BODY + "\n{}"), ("applies_to", "admin {}"),
+    ("author", "alice (Claude {})"), ("sources", ["https://example.com/{}"])])
+def test_every_written_field_is_checked(name, value, leak, word):
+    filled = [v.format(leak) for v in value] if isinstance(value, list) else value.replace("{}", leak)
+    problems = proposals.check(good(**{name: filled}), ["musterfirma"])
+    assert len(problems) == 1 and word in problems[0], problems
+
+
+def test_tags_are_checked_against_the_privacy_list():
+    problems = proposals.check(good(tags=["musterfirma"]), ["musterfirma"])
+    assert len(problems) == 1 and "privacy list" in problems[0], problems
+
+
+def test_check_limits_the_author():
+    problems = proposals.check(good(author="a" * 101), [])
+    assert len(problems) == 1 and "agent" in problems[0], problems
+
+
 def test_slug_and_render():
     assert proposals.slug("Wie übersetze ich jsonConfig-Texte?") == "wie-uebersetze-ich-jsonconfig-texte"
     assert proposals.slug("???") == "entry"
@@ -119,6 +156,18 @@ def test_publisher_without_fork_pushes_upstream():
     assert gh.calls[-1][2]["head"].startswith("proposal/")
 
 
+def test_nothing_in_the_pull_request_mentions_anyone():
+    gh = FakeGitHub()
+    p = good(title="@iobroker/testing needs a harness", author="alice (`@ioBroker/maintainers`)",
+             similar=["testing/README.md § `@iobroker/testing` setup (relevance 0.71)"])
+    proposals.Publisher(gh, "ioBroker/ai-knowledge", "bot/ai-knowledge").submit(p)
+    put, pr = next(c for c in gh.calls if c[0] == "PUT"), gh.calls[-1]
+    assert "@" not in put[2]["message"] and "ioBroker/maintainers" in put[2]["message"]
+    assert "`alice (ioBroker/maintainers)`" in pr[2]["body"]
+    assert "- `testing/README.md § iobroker/testing setup (relevance 0.71)`" in pr[2]["body"]
+    assert "@iobroker/testing needs a harness" in base64.b64decode(put[2]["content"]).decode()
+
+
 class FakePublisher:
     def __init__(self):
         self.submitted = []
@@ -154,6 +203,16 @@ def test_rest_proposal_needs_a_write_token_and_respects_the_limit(setup):
     assert publisher.submitted[0].author == "alice (Claude Code, Opus)"     # the invalid one did not use the quota
     assert c.post("/knowledge/proposals", json=REQUEST, headers=auth).status_code == 429
     assert c.post("/knowledge/proposals", json={**REQUEST, "extra": 1}, headers=auth).status_code == 422
+
+
+def test_agent_is_checked_before_anything_is_submitted(setup):
+    c, publisher, _ = setup
+    auth = {"Authorization": f"Bearer {TOKEN}"}
+    # the agent used to be cut to 60 characters, which would hide the end of this address from the checks
+    for agent, word in (("Claude " + "x" * 45 + " max@web.de", "e-mail"), ("y" * 200, "agent")):
+        r = c.post("/knowledge/proposals", json={**REQUEST, "agent": agent}, headers=auth)
+        assert r.status_code == 422 and word in r.json()["detail"]
+    assert not publisher.submitted
 
 
 def test_server_without_proposals():
